@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>LUCKYWIN PRO - MASTER CONTROL</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        :root { --gold: #ffdf00; --gold-d: #b8860b; --bg: #0b0b0d; --p: #1a1a1f; --red: #ff3131; --blue: #00f2ff; }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; -webkit-tap-highlight-color: transparent; outline: none; }
+        body { background: var(--bg); color: #fff; margin: 0; overflow: hidden; height: 100vh; }
+        .page { display: none; height: 100vh; width: 100vw; overflow-y: auto; padding: 15px; }
+        .active { display: block; }
+        
+        .box { background: var(--p); border: 2px solid #333; border-radius: 20px; padding: 20px; width: 100%; max-width: 400px; margin: 20px auto; text-align: center; }
+        input { width: 100%; padding: 15px; margin: 10px 0; border-radius: 10px; border: 1px solid #444; background: #000; color: #fff; text-align: center; font-size: 16px; }
+
+        /* BÀN CƯỢC CHIA Ô */
+        .chip-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 15px 0; }
+        .chip { background: #222; border: 1px solid #444; border-radius: 8px; padding: 12px 0; font-size: 12px; font-weight: bold; cursor: pointer; color: #aaa; transition: 0.2s; }
+        .chip.active { background: var(--gold); color: #000; box-shadow: 0 0 15px var(--gold); border-color: #fff; }
+
+        .btn-side { width: 48%; padding: 25px; border-radius: 15px; border: none; font-size: 24px; font-weight: 900; color: #fff; cursor: pointer; transition: 0.1s; }
+        .tai { background: linear-gradient(180deg, #ff4d4d, #900); box-shadow: 0 6px 0 #600; }
+        .xiu { background: linear-gradient(180deg, #4da6ff, #004); box-shadow: 0 6px 0 #002; }
+        .btn-side:active { transform: translateY(4px); box-shadow: none; }
+        .btn-gold { background: var(--gold); color: #000; width: 100%; border-radius: 10px; padding: 15px; font-weight: bold; border: none; margin-top: 10px; cursor: pointer; }
+
+        /* QUẢ CẦU ADMIN */
+        #adm-crystal { position: fixed; bottom: 20px; right: 20px; width: 55px; height: 55px; background: radial-gradient(circle at 30% 30%, #00f2ff, #000); border-radius: 50%; z-index: 9999; cursor: pointer; box-shadow: 0 0 20px rgba(0, 242, 255, 0.6); display: none; animation: floating 3s ease-in-out infinite; border: 1px solid rgba(255,255,255,0.3); }
+        #adm-badge { position: absolute; top: -5px; right: -5px; background: red; color: #fff; border-radius: 50%; width: 22px; height: 22px; font-size: 12px; font-weight: bold; display: flex; align-items: center; justify-content: center; border: 1.5px solid #fff; }
+        @keyframes floating { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.98); z-index: 1500; padding: 20px; overflow-y: auto; }
+        .u-row { background: #111; border: 1px solid #333; padding: 12px; border-radius: 10px; margin-bottom: 8px; font-size: 13px; }
+        .timer-circle { width: 90px; height: 90px; border: 5px solid var(--gold); border-radius: 50%; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center; font-size: 35px; font-weight: 900; color: var(--gold); text-shadow: 0 0 10px var(--gold-d); }
+    </style>
+</head>
+<body>
+
+    <div id="auth-page" class="page active">
+        <div class="box">
+            <h1 style="color:var(--gold); font-size: 35px; margin-bottom: 20px;">LUCKY WIN</h1>
+            <div id="login-form">
+                <input type="text" id="l-u" placeholder="Tên đăng nhập">
+                <input type="password" id="l-p" placeholder="Mật khẩu">
+                <button class="btn-gold" onclick="login()">ĐĂNG NHẬP</button>
+                <p onclick="toggleAuth(false)" style="margin-top:20px; color:#888; font-size:14px;">Chưa có tài khoản? <b style="color:var(--gold)">Đăng ký</b></p>
+            </div>
+            <div id="reg-form" style="display:none;">
+                <input type="text" id="r-u" placeholder="Tên đăng nhập mới">
+                <input type="password" id="r-p" placeholder="Mật khẩu mới">
+                <button class="btn-gold" style="background:#4da6ff;" onclick="register()">TẠO TÀI KHOẢN</button>
+                <p onclick="toggleAuth(true)" style="margin-top:20px; color:#888; font-size:14px;">Đã có tài khoản? <b style="color:var(--gold)">Đăng nhập</b></p>
+            </div>
+        </div>
+    </div>
+
+    <div id="lobby-page" class="page">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span>👤 <b id="u-id-l"></b></span>
+            <span style="color:var(--gold)">VÍ: <b id="u-bl-l">0</b>đ</span>
+        </div>
+        <div style="text-align:center; margin-top:60px;">
+            <div class="box" onclick="showPage('game-page')" style="cursor:pointer; background: linear-gradient(145deg, #222, #050505); border: 1px solid var(--gold-d);">
+                <div style="font-size:60px; margin-bottom:10px;">🎲</div>
+                <h2 style="color:var(--gold); margin:0;">SÀN TÀI XỈU</h2>
+                <p style="font-size:12px; color:var(--blue); margin-top:5px;">● ĐANG HOẠT ĐỘNG</p>
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; max-width:400px; margin: 0 auto;">
+                <button class="btn-gold" onclick="openModal('nap-modal')">NẠP TIỀN</button>
+                <button class="btn-gold" style="background:#ff3131; color:#fff;" onclick="openModal('nap-modal')">RÚT TIỀN</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-page" class="page" style="padding:0;">
+        <div style="display:flex; justify-content:space-between; padding:15px; background:#000; border-bottom: 1px solid #222;">
+            <button onclick="showPage('lobby-page')" style="background:none; border:none; color:var(--gold); font-weight:bold; font-size:16px;">< SÀNH</button>
+            <span style="color:var(--gold); font-weight:bold;">VÍ: <b id="u-bl-g">0</b>đ</span>
+        </div>
+        <div style="padding:20px; text-align:center;">
+            <div class="timer-circle" id="timer">30</div>
+            <div id="dice-area" style="font-size:80px; margin:15px 0; min-height:100px;">🎲🎲🎲</div>
+            <div id="res-t" style="height:45px; font-weight:900; color:var(--gold); font-size:35px; text-shadow: 0 0 10px #000;"></div>
+            
+            <div style="display:flex; justify-content:space-around; background:rgba(255,255,255,0.05); padding:12px; border-radius:15px; margin-bottom:20px; border: 1px solid #333;">
+                <div>TÀI<br><span id="s-tai" style="color:var(--red); font-weight:bold; font-size:20px;">0</span></div>
+                <div style="width:1px; background:#333;"></div>
+                <div>XỈU<br><span id="s-xiu" style="color:var(--blue); font-weight:bold; font-size:20px;">0</span></div>
+            </div>
+
+            <div class="chip-grid">
+                <div class="chip active" onclick="setChip(10000, this)">10K</div>
+                <div class="chip" onclick="setChip(50000, this)">50K</div>
+                <div class="chip" onclick="setChip(100000, this)">100K</div>
+                <div class="chip" onclick="setChip(500000, this)">500K</div>
+                <div class="chip" onclick="setChip(1000000, this)">1M</div>
+                <div class="chip" onclick="setChip(2000000, this)">2M</div>
+                <div class="chip" onclick="setChip(5000000, this)">5M</div>
+                <div class="chip" onclick="setChip(10000000, this)">10M</div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; gap:15px;">
+                <button class="btn-side tai" onclick="bet('tai')">TÀI</button>
+                <button class="btn-side xiu" onclick="bet('xiu')">XỈU</button>
+            </div>
+            <div id="my-bet-info" style="margin-top:20px; color:var(--gold); font-weight:bold; background:rgba(0,242,255,0.1); padding:10px; border-radius:10px; display:none;"></div>
+        </div>
+    </div>
+
+    <div id="adm-crystal" onclick="openModal('adm-modal')">
+        <div id="adm-badge">0</div>
+    </div>
+
+    <div id="adm-modal" class="modal">
+        <h2 style="color:var(--blue); text-align:center;">MASTER CONTROL</h2>
+        <div class="u-row">
+            <b>BẺ CẦU (ÉP KẾT QUẢ)</b>
+            <select id="adm-ctrl" style="width:100%; padding:12px; margin-top:8px; background:#000; color:#fff; border:1px solid #444; border-radius:8px;">
+                <option value="">RANDOM (MẶC ĐỊNH)</option>
+                <option value="tai">ÉP RA TÀI</option>
+                <option value="xiu">ÉP RA XỈU</option>
+            </select>
+            <button class="btn-gold" onclick="setControl()">ÁP DỤNG LỆNH ÉP</button>
+        </div>
+        <div class="u-row"><b>SOI KÈO KHÁCH THẬT:</b><div id="adm-live-bets" style="margin-top:10px; color:var(--gold);"></div></div>
+        <div class="u-row"><b>QUẢN LÝ TÀI KHOẢN (NẠP/THẮNG/THUA):</b><div id="adm-user-list" style="margin-top:10px;"></div></div>
+        <div class="u-row"><b>DUYỆT NẠP:</b><div id="adm-naps" style="margin-top:10px;"></div></div>
+        <button class="btn-gold" style="background:#333; color:#fff;" onclick="closeModal('adm-modal')">ĐÓNG BẢNG</button>
+    </div>
+
+    <div id="nap-modal" class="modal">
+        <h2 style="color:var(--gold); text-align:center;">GIAO DỊCH VÍ</h2>
+        <div class="u-row">
+            <p>NẠP TIỀN (QR BANK)</p>
+            <input type="number" id="n-val" placeholder="Số tiền muốn nạp..." oninput="updateQR()">
+            <div id="qr-box" style="display:none; text-align:center; padding:15px; background:#fff; border-radius:15px; margin:10px 0;">
+                <img id="qr-img" style="width:200px;">
+                <p style="color:#000; font-weight:bold; margin-top:5px;">Nội dung: <span id="n-memo" style="color:red;"></span></p>
+            </div>
+            <button class="btn-gold" onclick="sendN()">XÁC NHẬN ĐÃ CHUYỂN</button>
+        </div>
+        <div class="u-row">
+            <p>RÚT TIỀN (150K - 10M)</p>
+            <input type="number" id="r-val" placeholder="Số tiền rút...">
+            <input type="text" id="r-bank" placeholder="Số TK + Tên Ngân Hàng">
+            <button class="btn-gold" style="background:var(--red); color:#fff;" onclick="sendR()">GỬI LỆNH RÚT</button>
+        </div>
+        <button class="btn-gold" style="background:#222; color:#888;" onclick="closeModal('nap-modal')">QUAY LẠI</button>
+    </div>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://shopmduy-default-rtdb.asia-southeast1.firebasedatabase.app" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    
+    let curU, userD = {}, timeLeft = 30, myBetSide = null, myBetAmt = 0, curChip = 10000;
+    let bT = 0, bX = 0; // Bot Tài/Xỉu
+
+    function showPage(id) { document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+    function openModal(id) { document.getElementById(id).style.display = 'block'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    function toggleAuth(isL) { document.getElementById('login-form').style.display = isL?'block':'none'; document.getElementById('reg-form').style.display = isL?'none':'block'; }
+    function setChip(v, el) { curChip = v; document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active')); el.classList.add('active'); }
+
+    // ĐĂNG KÝ
+    function register() {
+        const u = document.getElementById('r-u').value.toLowerCase().trim();
+        const p = document.getElementById('r-p').value;
+        if(u.length < 3) return alert("Tên quá ngắn!");
+        db.ref('users/'+u).once('value', s => {
+            if(s.exists()) alert("Tên này có người dùng rồi sếp!");
+            else db.ref('users/'+u).set({ password: p, balance: 0, t_nap: 0, t_win: 0, t_lost: 0 }).then(() => { alert("Đăng ký xong! Mời sếp đăng nhập."); toggleAuth(true); });
+        });
+    }
+
+    // ĐĂNG NHẬP
+    function login() {
+        const u = document.getElementById('l-u').value.toLowerCase().trim();
+        const p = document.getElementById('l-p').value;
+        db.ref('users/'+u).once('value', s => {
+            if(s.exists() && s.val().password === p) {
+                curU = u; document.getElementById('u-id-l').innerText = u.toUpperCase();
+                showPage('lobby-page');
+                if(u === 'menu') document.getElementById('adm-crystal').style.display = 'block';
+                db.ref('users/'+u).on('value', snap => { 
+                    userD = snap.val(); 
+                    document.getElementById('u-bl-l').innerText = document.getElementById('u-bl-g').innerText = (userD.balance||0).toLocaleString(); 
+                });
+                initMaster();
+            } else alert("Sai thông tin rồi sếp ơi!");
+        });
+    }
+
+    // BOT NHẢY TIỀN ẢO
+    function runBot() {
+        if(timeLeft > 5 && timeLeft <= 30) {
+            let side = Math.random() > 0.5 ? 'tai' : 'xiu';
+            let amt = Math.floor(Math.random()*20 + 1) * 50000;
+            if(side==='tai') bT += amt; else bX += amt;
+            updateStats();
+            setTimeout(runBot, Math.random()*1500 + 300);
+        }
+    }
+
+    function updateStats() {
+        db.ref('live_summary').once('value', s => {
+            let r = s.val() || {tai:0, xiu:0};
+            document.getElementById('s-tai').innerText = (r.tai + bT).toLocaleString();
+            document.getElementById('s-xiu').innerText = (r.xiu + bX).toLocaleString();
+        });
+    }
+
+    // CƯỢC CỘNG DỒN
+    function bet(side) {
+        if(timeLeft < 5 || timeLeft > 30) return alert("Hết thời gian cược!");
+        if(myBetSide && myBetSide !== side) return alert("Sếp chỉ được cược thêm vào cửa đã chọn!");
+        if(userD.balance < curChip) return alert("Ví sếp không đủ tiền!");
+
+        db.ref('users/'+curU+'/balance').set(userD.balance - curChip);
+        myBetSide = side;
+        myBetAmt += curChip;
+        
+        const info = document.getElementById('my-bet-info');
+        info.style.display = 'block';
+        info.innerText = `SẾP ĐANG ĐẶT: ${side.toUpperCase()} - ${myBetAmt.toLocaleString()}đ`;
+        
+        db.ref('live_bets/'+curU).set({ side: side, amount: myBetAmt });
+        db.ref('live_summary/'+side).transaction(v => (v||0) + curChip);
+        updateStats();
+    }
+
+    function initMaster() {
+        // Chỉ hiện dữ liệu cho tài khoản "menu"
+        if(curU === 'menu') {
+            db.ref('live_bets').on('value', s => {
+                let txt = ""; s.forEach(b => { txt += `<div>• <b>${b.key}</b>: ${b.val().side} (${b.val().amount.toLocaleString()})</div>`; });
+                document.getElementById('adm-live-bets').innerHTML = txt || "Đang đợi khách...";
+            });
+            db.ref('users').on('value', s => {
+                let txt = ""; s.forEach(u => {
+                    const d = u.val(); if(u.key==='menu') return;
+                    txt += `<div class="u-row">${u.key} | Ví: <b>${(d.balance||0).toLocaleString()}</b> | Nạp: ${(d.t_nap||0).toLocaleString()}<br>Win: <span style="color:green">${(d.t_win||0).toLocaleString()}</span> | Lost: <span style="color:red">${(d.t_lost||0).toLocaleString()}</span></div>`;
+                });
+                document.getElementById('adm-user-list').innerHTML = txt;
+            });
+            db.ref('bank_requests').on('value', s => {
+                let l = document.getElementById('adm-naps'), count = 0; l.innerHTML = "";
+                s.forEach(c => { if(c.val().status==='pending') { count++; l.innerHTML += `<div class="u-row" style="display:flex;justify-content:space-between;"><span>${c.val().memo} +${c.val().amount.toLocaleString()}</span><button onclick="appr('${c.key}','${c.val().user}',${c.val().amount})" style="background:green;color:#fff;border:none;border-radius:5px;padding:3px 10px;">DUYỆT</button></div>`; }});
+                document.getElementById('adm-badge').innerText = count;
+                document.getElementById('adm-badge').style.display = count > 0 ? 'flex' : 'none';
+            });
+        }
+
+        setInterval(() => {
+            timeLeft--;
+            if(timeLeft < 0) { timeLeft = 35; reset(); }
+            if(timeLeft === 30) runBot();
+            document.getElementById('timer').innerText = timeLeft > 30 ? "MỞ" : timeLeft;
+            if(timeLeft === 0) openRes();
+        }, 1000);
+    }
+
+    function openRes() {
+        db.ref('system/casino_control').once('value', s => {
+            const ctrl = s.val() || {}; let t = ctrl.next;
+            // RANDOM CHUẨN
+            let d1=Math.floor(Math.random()*6)+1, d2=Math.floor(Math.random()*6)+1, d3=Math.floor(Math.random()*6)+1;
+            let res = (d1+d2+d3) >= 11 ? 'tai' : 'xiu';
+            
+            // ÉP CẦU NẾU CÓ LỆNH ADMIN
+            if(t && res !== t) { 
+                if(t==='tai'){d1=5;d2=5;d3=4;} else {d1=2;d2=1;d3=2;} 
+                res = t; 
+            }
+            
+            document.getElementById('dice-area').innerHTML = res==='tai'?'⚄⚅⚃':'⚀⚁⚂';
+            document.getElementById('res-t').innerText = res.toUpperCase();
+            
+            if(myBetSide === res) { 
+                db.ref('users/'+curU+'/balance').transaction(v=>(v||0)+(myBetAmt*1.95));
+                db.ref('users/'+curU+'/t_win').transaction(v=>(v||0)+(myBetAmt*0.95));
+                confetti(); 
+            } else if(myBetSide) {
+                db.ref('users/'+curU+'/t_lost').transaction(v=>(v||0)+myBetAmt);
+            }
+            if(t) db.ref('system/casino_control/next').remove();
+        });
+    }
+
+    function updateQR() {
+        const v = document.getElementById('n-val').value;
+        if(v >= 10000) {
+            document.getElementById('qr-box').style.display = 'block';
+            document.getElementById('n-memo').innerText = curU.toUpperCase();
+            document.getElementById('qr-img').src = `https://img.vietqr.io/image/MB-0393437651-compact2.png?amount=${v}&addInfo=${curU.toUpperCase()}`;
+        }
+    }
+    function sendN() { db.ref('bank_requests').push({ user: curU, amount: Number(document.getElementById('n-val').value), memo: curU.toUpperCase(), status: 'pending' }); alert("Đã gửi! Chờ sếp duyệt tiền nhé."); closeModal('nap-modal'); }
+    function sendR() {
+        const v = Number(document.getElementById('r-val').value);
+        if(v < 150000 || v > 10000000 || userD.balance < v) return alert("Min 150k - Max 10M sếp ơi!");
+        db.ref('users/'+curU+'/balance').set(userD.balance - v);
+        db.ref('withdraw_requests').push({ user: curU, amount: v, bank: document.getElementById('r-bank').value, status: 'pending' });
+        alert("Lệnh rút đã được gửi!");
+    }
+    function appr(k, u, a) { db.ref('users/'+u+'/balance').transaction(v=>(v||0)+a); db.ref('users/'+u+'/t_nap').transaction(v=>(v||0)+a); db.ref('bank_requests/'+k).remove(); }
+    function setControl() { db.ref('system/casino_control/next').set(document.getElementById('adm-ctrl').value).then(()=>alert("Đã ép cầu thành công!")); }
+    function reset() { myBetSide = null; myBetAmt = 0; bT=0; bX=0; db.ref('live_bets').remove(); db.ref('live_summary').remove(); document.getElementById('res-t').innerText = ""; document.getElementById('my-bet-info').style.display = "none"; document.getElementById('dice-area').innerHTML="🎲🎲🎲"; }
+</script>
+</body>
+</html>
